@@ -1,8 +1,10 @@
 """Render Reox Lab «circulo-unitario-16-paradas» (45,0 s, 1080×1920).
 
 Esqueleto §2.3: gancho, referencia (primer cuadrante), cambio
-(las 16 paradas), código breve, bucle, contraste (gráficas de
-seno y coseno trazadas por el punto), veredicto y tarjeta final.
+(las 16 paradas), código breve, bucle, contraste (círculo y curvas
+de seno y coseno al mismo tiempo, en tiempo real), veredicto
+«sin memorizar» y tarjeta final. v1.1.0 combina las 16 paradas
+exactas sonificadas con el barrido continuo sincronizado.
 Logo v2, español, coma decimal. Audio propio sintetizado en
 código: en cada parada suenan dos notas pentatónicas, una por
 el seno (aguda) y otra por el coseno (grave); 9 valores exactos,
@@ -23,7 +25,7 @@ CARBON = (19, 19, 21); VINO = (128, 0, 30); DORADO = (204, 167, 87)
 BLANCO = (245, 242, 238); GRIS = (175, 170, 162); PANEL = (30, 28, 34)
 CIAN = (110, 210, 220); ROSA = (240, 140, 170); VERDE = (130, 220, 160)
 RAIZ = Path(__file__).resolve().parent
-SALIDA = RAIZ / "circulo-unitario-16-paradas-9x16-v100.mp4"
+SALIDA = RAIZ / "circulo-unitario-16-paradas-9x16-v110.mp4"
 PORTADA = RAIZ / "circulo-unitario-16-paradas-portada.png"
 AUDIO = RAIZ / "sonificacion.wav"
 PARADAS = modelo.paradas()
@@ -156,6 +158,8 @@ def angulo_en(t):
     for (t0, a0), (t1, a1) in zip(GUION, GUION[1:]):
         if t0 <= t < t1:
             u = (t - t0) / (t1 - t0)
+            if t0 >= 27.0 and t1 <= 36.0:
+                return a0 + (a1 - a0) * u  # giro continuo, sin pausa
             suave = 0.5 - 0.5 * math.cos(math.pi * u)
             return a0 + (a1 - a0) * suave
     return GUION[-1][1]
@@ -242,6 +246,60 @@ def escena_graficas(d, t):
           "SemiBold")
 
 
+def escena_sincronizada(d, t):
+    """Círculo arriba y curvas abajo, copiadas en tiempo real.
+
+    Parámetros: dibujo y t. Sin retorno. Entre 27 y 36 s el
+    punto da una vuelta continua; su alto (rosa) y su ancho
+    (cian) se copian al instante a las curvas de seno y coseno,
+    con cursor vertical y puntos actuales del mismo color.
+    """
+    d.rounded_rectangle([44, 500, 1036, 1460], 36, fill=PANEL,
+                        outline=(70, 62, 58), width=3)
+    avance = min(max((t - 27.0) / 9.0, 0.0), 1.0)
+    grados = 360.0 * avance
+    coseno, seno = modelo.punto_en(grados)
+    cx, cy, radio = 540, 792, 238
+    d.line([cx - radio - 34, cy, cx + radio + 34, cy],
+           fill=(95, 90, 88, 180), width=3)
+    d.line([cx, cy - radio - 34, cx, cy + radio + 34],
+           fill=(95, 90, 88, 180), width=3)
+    d.ellipse([cx - radio, cy - radio, cx + radio, cy + radio],
+              outline=BLANCO, width=6)
+    for p in PARADAS:
+        x = cx + radio * p["cos"]; y = cy - radio * p["sen"]
+        d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=GRIS)
+    px, py = cx + radio * coseno, cy - radio * seno
+    d.line([cx, cy, px, py], fill=DORADO, width=7)
+    d.line([px, cy, px, py], fill=ROSA, width=9)
+    d.line([cx, py, px, py], fill=CIAN, width=9)
+    d.ellipse([px - 22, py - 22, px + 22, py + 22], fill=BLANCO)
+    d.ellipse([px - 13, py - 13, px + 13, py + 13], fill=VINO)
+    x0, x1, y0, amp = 130, 960, 1252, 128
+    d.line([x0, y0, x1, y0], fill=(95, 90, 88, 180), width=3)
+    cursor = x0 + (x1 - x0) * avance
+    for k in range(9):  # cursor vertical punteado
+        yy = y0 - amp + k * 32
+        d.line([cursor, yy, cursor, yy + 18],
+               fill=(245, 242, 238, 140), width=4)
+    for funcion, color, valor in [(math.sin, ROSA, seno),
+                                  (math.cos, CIAN, coseno)]:
+        puntos = [(x0 + (x1 - x0) * g / 360.0,
+                   y0 - amp * funcion(math.radians(g)))
+                  for g in range(0, int(grados) + 1, 2)]
+        if len(puntos) > 1:
+            d.line(puntos, fill=color, width=8)
+        yv = y0 - amp * valor
+        d.ellipse([cursor - 16, yv - 16, cursor + 16, yv + 16],
+                  fill=BLANCO)
+        d.ellipse([cursor - 10, yv - 10, cursor + 10, yv + 10],
+                  fill=color)
+    texto(d, (196, 1128), "seno", 38, ROSA, "ExtraBold")
+    texto(d, (196, 1348), "coseno", 38, CIAN, "ExtraBold")
+    texto(d, (540, 1418), "el alto y el ancho se copian al instante",
+          34, GRIS, "SemiBold")
+
+
 def codigo_breve(d):
     """Fragmento clave de código a mitad del vídeo.
 
@@ -282,11 +340,11 @@ def fotograma(t):
     cabecera(img, d)
     fase = fase_en(t)
     if fase == "gancho":
-        texto(d, (540, 272), "16 paradas,", 76, BLANCO, "ExtraBold")
-        texto(d, (540, 358), "dos melodías", 76, DORADO, "ExtraBold")
+        texto(d, (540, 272), "No memorices:", 76, BLANCO, "ExtraBold")
+        texto(d, (540, 358), "míralo girar", 76, DORADO, "ExtraBold")
         escena_circulo(d, t)
-        texto(d, (540, 1520), "Sube el volumen:", 48, BLANCO)
-        texto(d, (540, 1592), "el círculo suena", 48, CIAN)
+        texto(d, (540, 1520), "16 paradas, dos melodías:", 48, BLANCO)
+        texto(d, (540, 1592), "sube el volumen", 48, CIAN)
     elif fase == "referencia":
         indice, _ = escena_circulo(d, t, mostrar_todas=False)
         p = PARADAS[indice] if PARADAS[indice]["grados"] <= 90 else PARADAS[4]
@@ -320,9 +378,9 @@ def fotograma(t):
         texto(d, (540, 1520), "Mira las dos curvas", 50, CIAN)
         texto(d, (540, 1592), "que vienen", 50, BLANCO)
     elif fase == "contraste":
-        texto(d, (540, 272), "El punto dibuja", 70, BLANCO, "ExtraBold")
-        texto(d, (540, 356), "seno y coseno", 70, DORADO, "ExtraBold")
-        escena_graficas(d, t)
+        texto(d, (540, 272), "Círculo y curvas", 70, BLANCO, "ExtraBold")
+        texto(d, (540, 356), "al mismo tiempo", 70, DORADO, "ExtraBold")
+        escena_sincronizada(d, t)
         texto(d, (540, 1506), "seno máximo a 90 grados", 54, DORADO,
               "ExtraBold")
         texto(d, (540, 1600), "coseno máximo a 0 grados", 44, CIAN)
@@ -332,7 +390,7 @@ def fotograma(t):
         escena_circulo(d, t)
         texto(d, (540, 1506), "9 valores = 9 notas", 62, DORADO,
               "ExtraBold")
-        texto(d, (540, 1600), "todo lo demás son reflejos", 44, CIAN)
+        texto(d, (540, 1600), "para el examen, sin memorizar", 44, CIAN)
     else:
         tarjeta(d)
     if fase != "tarjeta":

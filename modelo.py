@@ -76,6 +76,17 @@ def frecuencia(nivel, base):
     return base * 2 ** (SEMITONOS[nivel] / 12)
 
 
+def punto_en(grados):
+    """Punto continuo del círculo en un ángulo cualquiera.
+
+    Parámetro: grados (puede pasar de 360). Devuelve (cos, sen)
+    con cos²+sen²=1; es lo que se copia a las curvas en tiempo
+    real mientras el punto gira sin detenerse.
+    """
+    x = math.radians(grados)
+    return math.cos(x), math.sin(x)
+
+
 def resumen():
     """Cifras medidas del modelo para pantalla y textos.
 

@@ -45,3 +45,13 @@ def test_maximos_y_frecuencias():
     assert RES["cos_max_grados"] == 0
     assert abs(modelo.frecuencia(5, 220.0) - 440.0) < 1e-9
     assert abs(modelo.frecuencia(0, 220.0) - 220.0) < 1e-9
+
+
+def test_punto_continuo_sincronizado():
+    """El punto continuo cumple la identidad y pasa por las paradas."""
+    for grados in (0, 30, 45, 90, 200, 360, 720):
+        coseno, seno = modelo.punto_en(grados)
+        assert abs(coseno ** 2 + seno ** 2 - 1) < 1e-15
+    coseno, seno = modelo.punto_en(30)
+    assert abs(coseno - LISTA[1]["cos"]) < 1e-15
+    assert abs(seno - LISTA[1]["sen"]) < 1e-15
